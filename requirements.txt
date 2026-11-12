@@ -1,0 +1,27 @@
+# TP Final VpC2 - Segmentación de inundaciones desde drone
+# Python 3.12 (misma versión que Google Colab)
+# Instalar:  uv venv --python 3.12 .venv && uv pip install -r requirements.txt
+#       o:  python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
+
+# --- Deep learning ---
+torch==2.9.1
+torchvision==0.24.1
+segmentation-models-pytorch==0.5.0   # U-Net con encoder pre-entrenado (ImageNet)
+
+# --- Datos / imágenes ---
+numpy==2.2.6
+pandas==2.3.3
+pillow==12.0.0
+opencv-python==4.12.0.88
+albumentations==2.0.8
+imagehash==4.3.2                     # deduplicación entre datasets de test
+
+# --- Métricas / visualización ---
+scikit-learn==1.7.2
+matplotlib==3.10.7
+tqdm==4.67.1
+
+# --- Notebook ---
+jupyterlab==4.5.0
+ipykernel==7.1.0
+ipywidgets==8.1.8

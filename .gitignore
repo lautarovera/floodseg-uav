@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
+
+# datasets y artefactos pesados (se regeneran con scripts/download_data.py / el notebook)
+data/raw/
+data/processed/
+data/video/
+models/*.pth
+outputs/*.mp4

@@ -1,0 +1,84 @@
+# Evaluación rápida de daños por inundación con imágenes de drone
+
+**TP Final — Visión por Computadora II (CEIA, FIUBA, cohorte 26)**
+Matías Coulougian · Lautaro Vera · Denis Zhbankov
+
+Prototipo de segmentación semántica sobre imágenes aéreas de drone para distinguir calles y edificios
+**inundados vs. no inundados** y estimar indicadores de impacto (% de área inundada, calles intransitables,
+edificios afectados). Motivado por eventos como las inundaciones de Rio Grande do Sul (2024) y Bahía Blanca (2025).
+
+## Alcance
+
+- **Comparación principal:** U-Net vs DeepLabV3, ambos con encoder ResNet-50 pre-entrenado (fine-tuning).
+  Métricas: IoU por clase, mIoU y latencia.
+- **Generalización:** evaluación sobre datasets de otros países y ángulos de cámara, con mapeo de clases a un esquema común.
+- **Demo:** inferencia sobre un video corto de drone con overlay de máscaras e indicadores.
+- **Opcional:** YOLO-seg y SAM (zero-shot), si el tiempo alcanza.
+
+> Las superficies se reportan como **proporción de píxeles** (estimación preliminar): no se cuenta con la escala
+> real (GSD) de las imágenes.
+
+## Datasets
+
+| Dataset | Rol | Imágenes | Clases | Licencia |
+|---|---|---|---|---|
+| [FloodNet Supervised v1.0](https://github.com/BinaLab/FloodNet-Supervised_v1.0) | train / val / test | 2343 (4000×3000) | 10 | CDLA-Permissive 1.0 |
+| [AIFloodSense](https://www.kaggle.com/datasets/cpanag/aifloodsense) | generalización | 470 (1024×768) | bg / flood / sky / building | CC BY-NC 4.0 |
+| [Flood Area Segmentation](https://www.kaggle.com/datasets/faizalkarim/flood-area-segmentation) | generalización | 290 | agua (binario) | CC0 |
+| [Flood Semantic Segmentation](https://www.kaggle.com/datasets/lihuayang111265/flood-semantic-segmentation-dataset) | generalización | 663 (512×512) | agua (binario) | CC BY-NC-SA 4.0 |
+
+### Compatibilidad de clases
+
+Los modelos predicen las 10 clases de FloodNet. Para evaluar en los otros datasets, predicción y ground truth se
+proyectan a un esquema común (`src/flood/classes.py`):
+
+| FloodNet | esquema `water` | esquema AIFloodSense |
+|---|---|---|
+| road-flooded, water | water | flood |
+| building-flooded, building-non-flooded | no-water | building |
+| background, road-non-flooded, tree, vehicle, pool, grass | no-water | background |
+| — (sky, sólo AIFloodSense) | ignorado | ignorado |
+
+## Instalación
+
+Requiere Python 3.12.
+
+```bash
+cd TP_Final
+uv venv --python 3.12 .venv          # o: python3.12 -m venv .venv
+uv pip install -r requirements.txt   # o: .venv/bin/pip install -r requirements.txt
+```
+
+Descargar los datasets (~12.6 GB en total; se puede reanudar si se corta):
+
+```bash
+.venv/bin/python scripts/download_data.py
+```
+
+## Uso
+
+Abrir `notebooks/tp_inundaciones.ipynb` con el kernel del venv:
+
+```bash
+.venv/bin/jupyter lab notebooks/tp_inundaciones.ipynb
+```
+
+El notebook también corre en **Google Colab** (GPU T4): clona el repo, instala las dependencias faltantes y baja los
+datos. Para entrenar de verdad poner `RUN_TRAINING = True`; con `False` sólo corre un smoke test de pocos batches.
+
+## Estructura
+
+```
+TP_Final/
+├── notebooks/tp_inundaciones.ipynb   # pipeline completo: EDA → entrenamiento → evaluación → demo
+├── src/flood/
+│   ├── classes.py   # clases FloodNet, paleta, mapeos a esquemas de test
+│   ├── data.py      # pares imagen/máscara por dataset, Dataset de PyTorch, cache redimensionado
+│   ├── models.py    # U-Net (smp) y DeepLabV3 (torchvision), benchmark de latencia
+│   ├── metrics.py   # matriz de confusión → IoU / mIoU / F1
+│   └── impact.py    # % área inundada, calles intransitables, edificios afectados
+├── scripts/download_data.py
+├── data/            # raw/ y processed/ (no versionados)
+├── models/          # checkpoints (no versionados)
+└── outputs/         # historiales, figuras, videos
+```
