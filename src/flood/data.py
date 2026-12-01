@@ -89,9 +89,20 @@ class SegDataset(Dataset):
 
 
 # ---------------------------------------------------------------- Pre-procesamiento
+def cache_ready(out_dir: Path) -> bool:
+    """True si `resize_pairs_to_cache` terminó para este split (marker `.complete`)."""
+    return (out_dir / ".complete").exists()
+
+
+def cached_pairs(out_dir: Path) -> list[tuple[Path, Path]]:
+    """Pares del cache redimensionado (no necesita el FloodNet crudo)."""
+    return _pairs_by_stem(out_dir / "img", out_dir / "mask")
+
+
 def resize_pairs_to_cache(pairs, out_dir: Path, size_wh: tuple[int, int]) -> list[tuple[Path, Path]]:
     """FloodNet viene en 4000x3000: leer y redimensionar en cada epoch es muy lento.
-    Guardamos una copia redimensionada (máscara con INTER_NEAREST) una sola vez."""
+    Guardamos una copia redimensionada (máscara con INTER_NEAREST) una sola vez.
+    Al terminar escribe `.complete`, así se sabe que el cache sirve sin el crudo."""
     from tqdm.auto import tqdm
 
     (out_dir / "img").mkdir(parents=True, exist_ok=True)
@@ -106,4 +117,5 @@ def resize_pairs_to_cache(pairs, out_dir: Path, size_wh: tuple[int, int]) -> lis
             m = cv2.imread(str(mp), cv2.IMREAD_UNCHANGED)
             cv2.imwrite(str(om), cv2.resize(m, size_wh, interpolation=cv2.INTER_NEAREST))
         new_pairs.append((oi, om))
+    (out_dir / ".complete").touch()
     return new_pairs

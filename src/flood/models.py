@@ -1,7 +1,12 @@
 """Constructores de modelos y benchmark de latencia.
 
-Ambos modelos usan encoder ResNet-50 pre-entrenado para que la comparación aísle
-la diferencia de *decoder* (skip-connections de U-Net vs ASPP de DeepLabV3).
+Comparación principal: U-Net y DeepLabV3 de `segmentation_models_pytorch`, ambos con el
+MISMO encoder (ResNet-50) y el MISMO pre-entrenamiento (ImageNet). Así la diferencia se
+atribuye a la arquitectura de segmentación: skip-connections de U-Net vs encoder dilatado
+(output stride 8) + ASPP de DeepLabV3.
+
+`deeplabv3_tv` (torchvision, pesos COCO-VOC como en Clase 5) queda como alternativa:
+trae el decoder ya pre-entrenado en segmentación, así que NO es comparable 1:1 con la U-Net.
 """
 
 from __future__ import annotations
@@ -29,7 +34,15 @@ class _DeepLabWrapper(nn.Module):
         return self.model(x)["out"]
 
 
-def build_deeplabv3(num_classes: int, pretrained: bool = True) -> nn.Module:
+def build_deeplabv3(num_classes: int, encoder: str = "resnet50", weights: str | None = "imagenet") -> nn.Module:
+    """DeepLabV3 de smp con el mismo encoder/pesos que la U-Net (comparación justa).
+    Defaults de smp = config de torchvision: output stride 8, atrous rates (12, 24, 36)."""
+    import segmentation_models_pytorch as smp
+
+    return smp.DeepLabV3(encoder_name=encoder, encoder_weights=weights, classes=num_classes)
+
+
+def build_deeplabv3_tv(num_classes: int, pretrained: bool = True) -> nn.Module:
     """Igual que en Clase 5: pesos COCO_WITH_VOC_LABELS y reemplazo de classifier[4]."""
     from torchvision.models.segmentation import DeepLabV3_ResNet50_Weights, deeplabv3_resnet50
 
@@ -46,6 +59,8 @@ def build_model(name: str, num_classes: int) -> nn.Module:
         return build_unet(num_classes)
     if name == "deeplabv3":
         return build_deeplabv3(num_classes)
+    if name == "deeplabv3_tv":
+        return build_deeplabv3_tv(num_classes)
     raise ValueError(f"Modelo desconocido: {name}")
 
 

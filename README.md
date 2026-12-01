@@ -64,7 +64,9 @@ Abrir `notebooks/tp_inundaciones.ipynb` con el kernel del venv:
 ```
 
 El notebook también corre en **Google Colab** (GPU T4): clona el repo, instala las dependencias faltantes y baja los
-datos. Para entrenar de verdad poner `RUN_TRAINING = True`; con `False` sólo corre un smoke test de pocos batches.
+datos. Monta Google Drive y persiste ahí `models/` (checkpoints `best` y `last`, el entrenamiento se retoma solo),
+`outputs/` y el cache redimensionado de FloodNet; con el cache en Drive no vuelve a bajar FloodNet crudo.
+Para entrenar de verdad poner `RUN_TRAINING = True`; con `False` sólo corre un smoke test de pocos batches.
 
 ## Estructura
 
@@ -74,7 +76,7 @@ TP_Final/
 ├── src/flood/
 │   ├── classes.py   # clases FloodNet, paleta, mapeos a esquemas de test
 │   ├── data.py      # pares imagen/máscara por dataset, Dataset de PyTorch, cache redimensionado
-│   ├── models.py    # U-Net (smp) y DeepLabV3 (torchvision), benchmark de latencia
+│   ├── models.py    # U-Net y DeepLabV3 (smp, ResNet-50 ImageNet), DeepLabV3 torchvision alt., latencia
 │   ├── metrics.py   # matriz de confusión → IoU / mIoU / F1
 │   └── impact.py    # % área inundada, calles intransitables, edificios afectados
 ├── scripts/download_data.py
