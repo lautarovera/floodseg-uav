@@ -66,6 +66,12 @@ def read_mask(path: Path) -> np.ndarray:
     return cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
 
 
+def drop_misaligned(pairs) -> list[tuple[Path, Path]]:
+    """Descarta pares cuya imagen y máscara tienen distinto tamaño: no se pueden comparar
+    píxel a píxel (en Flood Area hay máscaras intercambiadas entre imágenes)."""
+    return [(ip, mp) for ip, mp in pairs if read_image(ip).shape[:2] == read_mask(mp).shape[:2]]
+
+
 class SegDataset(Dataset):
     """Dataset genérico: lee par, decodifica la máscara al índice de clase y aplica
     transform de albumentations (que debe incluir Normalize + ToTensorV2)."""
