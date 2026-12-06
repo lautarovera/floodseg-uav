@@ -5,7 +5,7 @@ Entrega: 7 dic 2026 (paper IEEE 4–6 págs 30%, repo 20%, presentación + video
 ## Alcance acordado con el docente (no ampliar sin preguntar)
 - Núcleo: **U-Net vs DeepLabV3** pre-entrenados, mIoU por clase + latencia, sobre FloodNet.
 - Generalización: AIFloodSense + Flood Area + Flood Semantic, proyectando clases a esquema común (`src/flood/classes.py`).
-- YOLO-seg / SAM: sólo opcionales al final. **Sin ByteTrack**: la demo es inferencia en video con overlay.
+- YOLO-seg / SAM: **descartados** (decisión del equipo, 6 dic 2026) → sólo como trabajo futuro en el paper. **Sin ByteTrack**: la demo es inferencia en video con overlay.
 - Métricas de área = proporción de píxeles (estimación preliminar, sin GSD). Siempre aclararlo.
 
 ## Convenciones

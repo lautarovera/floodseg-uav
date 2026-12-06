@@ -13,7 +13,7 @@ edificios afectados). Motivado por eventos como las inundaciones de Rio Grande d
   Métricas: IoU por clase, mIoU y latencia.
 - **Generalización:** evaluación sobre datasets de otros países y ángulos de cámara, con mapeo de clases a un esquema común.
 - **Demo:** inferencia sobre un video corto de drone con overlay de máscaras e indicadores.
-- **Opcional:** YOLO-seg y SAM (zero-shot), si el tiempo alcanza.
+- **Fuera de alcance:** YOLO-seg y SAM (no comparables directo con mIoU semántico) → trabajo futuro.
 
 > Las superficies se reportan como **proporción de píxeles** (estimación preliminar): no se cuenta con la escala
 > real (GSD) de las imágenes.
