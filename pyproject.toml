@@ -1,0 +1,23 @@
+[project]
+name = "floodseg-uav"
+version = "0.1.0"
+description = "Segmentación semántica de inundaciones en imágenes de drone: U-Net vs DeepLabV3 sobre FloodNet, con evaluación de generalización e indicadores de impacto"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "albumentations==2.0.8",
+    "imagehash==4.3.2",
+    "ipykernel==7.1.0",
+    "ipywidgets==8.1.8",
+    "jupyterlab==4.5.0",
+    "matplotlib==3.10.7",
+    "numpy==2.2.6",
+    "opencv-python==4.12.0.88",
+    "pandas==2.3.3",
+    "pillow==12.0.0",
+    "scikit-learn==1.7.2",
+    "segmentation-models-pytorch==0.5.0",
+    "torch==2.9.1",
+    "torchvision==0.24.1",
+    "tqdm==4.67.1",
+]
