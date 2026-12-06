@@ -89,8 +89,14 @@ Descargar los datasets (~12.6 GB en total; se puede reanudar si se corta):
 uv run python scripts/download_data.py
 ```
 
-**Checkpoints entrenados** (para evaluar o correr la demo sin reentrenar): bajar `unet_best.pth` y
-`deeplabv3_best.pth` del [Release v1.0-checkpoints](https://github.com/lautarovera/floodseg-uav/releases/tag/v1.0-checkpoints) y ponerlos en `models/`.
+**Checkpoints entrenados** (para evaluar o correr la demo sin reentrenar): bajar los 4 `.pth` del
+[Release v1.0-checkpoints](https://github.com/lautarovera/floodseg-uav/releases/tag/v1.0-checkpoints) a `models/`
+(`*_best.pth` = pesos que se evalúan; `*_last.pth` = estado del epoch 30, que le indica al notebook que el
+entrenamiento ya terminó y lo saltea con `RUN_TRAINING = True`).
+
+```bash
+gh release download v1.0-checkpoints -R lautarovera/floodseg-uav -D models
+```
 
 ## Uso
 
