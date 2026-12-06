@@ -1,0 +1,270 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage[hyphens]{url}
+\Urlmuskip=0mu plus 1mu
+
+\renewcommand{\IEEEkeywordsname}{Palabras clave}
+\graphicspath{{figs/}}
+
+\begin{document}
+\renewcommand{\abstractname}{Resumen}
+
+\title{Evaluación rápida de daños por inundación con imágenes de dron: comparación de U-Net y DeepLabV3}
+
+\author{\IEEEauthorblockN{Matías Coulougian}
+\IEEEauthorblockA{\textit{CEIA, FIUBA} \\
+Buenos Aires, Argentina \\
+correo@ejemplo.com}
+\and
+\IEEEauthorblockN{Lautaro Vera}
+\IEEEauthorblockA{\textit{CEIA, FIUBA} \\
+Buenos Aires, Argentina \\
+correo@ejemplo.com}
+\and
+\IEEEauthorblockN{Denis Zhbankov}
+\IEEEauthorblockA{\textit{CEIA, FIUBA} \\
+Buenos Aires, Argentina \\
+correo@ejemplo.com}
+}
+
+\maketitle
+
+\begin{abstract}
+En una inundación, las primeras horas exigen saber dónde está el agua y qué calles y edificios quedaron afectados. Comparamos dos redes de segmentación semántica, U-Net y DeepLabV3, para distinguir calles y edificios inundados de los no inundados en imágenes de dron. Ambas usan el mismo encoder ResNet-50 preentrenado en ImageNet y la misma receta de entrenamiento, de modo que la diferencia se atribuya a la arquitectura. Sobre el conjunto de test de FloodNet (448 imágenes, 10 clases) empatan en mIoU (0,665 y 0,667), pero U-Net es 2,4 veces más rápida (4,5 y 10,8 ms por imagen de 512$\times$384 en una RTX 5080) y tiene 18\,\% menos parámetros. Para medir la generalización proyectamos predicciones y anotaciones a esquemas de clases comunes y evaluamos en AIFloodSense, Flood Area Segmentation y Flood Semantic Segmentation: el mIoU cae a entre 0,41 y 0,51 y ninguna red domina en los tres. Derivamos además indicadores de impacto (porcentaje de área inundada, de calles intransitables y de edificios afectados) que son proporciones de píxeles y no superficies, porque no se dispone de la escala real de las imágenes. Todos los resultados provienen de una única corrida (semilla 42).
+\end{abstract}
+
+\begin{IEEEkeywords}
+segmentación semántica, inundaciones, imágenes de dron, U-Net, DeepLabV3, FloodNet, generalización.
+\end{IEEEkeywords}
+
+\section{Introducción}
+Tras una inundación hay que decidir en pocas horas por dónde se puede circular, qué zonas evacuar y adónde enviar ayuda. En mayo de 2024, las inundaciones en Rio Grande do Sul (Brasil) dejaban, al 12 de mayo, 143 fallecidos, unas 540\,000 personas desplazadas y más de 2,1 millones de afectadas en 446 municipios~\cite{echo}. En marzo de 2025, el temporal en Bahía Blanca (Argentina) causó al menos 16 muertes y más de mil evacuados, según los primeros reportes~\cite{rionegro}. En ambos casos las cifras son provisorias y cambiaron en los días siguientes.
+
+Un dron puede relevar la zona a baja altura y con resolución muy alta, pero alguien tiene que interpretar las imágenes. Una red de segmentación semántica automatiza ese paso: asigna una clase a cada píxel y de ahí se calculan indicadores como el porcentaje de área inundada. FloodNet~\cite{floodnet} reúne imágenes de dron tomadas tras el huracán Harvey (2017) y las anota por píxel, separando calles y edificios inundados de los no inundados; fue publicado en 2021 y es nuestro conjunto de entrenamiento. AIFloodSense~\cite{aifs}, de 2026, aporta imágenes de 64 países para medir la generalización.
+
+Este trabajo tiene tres aportes:
+\begin{enumerate}
+\item una comparación controlada de U-Net y DeepLabV3 (mismo encoder, mismo preentrenamiento, misma receta) con IoU por clase, mIoU, parámetros y latencia;
+\item un protocolo de generalización que proyecta predicciones y anotaciones a esquemas de clases comunes y evalúa en tres datasets externos, con control de duplicados y de anotaciones desalineadas;
+\item indicadores de impacto derivados de la máscara y una demostración sobre video, con la aclaración de que son estimaciones preliminares.
+\end{enumerate}
+
+\section{Trabajos relacionados}
+Las redes totalmente convolucionales~\cite{fcn} introdujeron la predicción densa de extremo a extremo. U-Net~\cite{unet} agrega un camino expansivo con conexiones de salto (\textit{skip connections}) que recupera el detalle espacial. DeepLabV3~\cite{deeplab} mantiene la resolución del encoder con convoluciones dilatadas y captura contexto a varias escalas con ASPP. Ambas suelen montarse sobre un encoder como ResNet~\cite{resnet} preentrenado en ImageNet~\cite{imagenet}.
+
+FloodNet~\cite{floodnet} propone además \textit{benchmarks} de clasificación y de preguntas visuales sobre las mismas imágenes. AIFloodSense~\cite{aifs} reúne 470 imágenes de 230 eventos, principalmente de dron y con ángulos de cámara variados, anotadas con inundación, edificios y cielo. Dejamos fuera YOLO-seg, que segmenta instancias, y SAM~\cite{sam}, que produce máscaras sin clase: ninguno es comparable de forma directa con el mIoU semántico, por lo que quedan como trabajo futuro.
+
+\section{Metodología}
+\subsection{Datos}
+La Tabla~\ref{tab:datos} resume los cuatro conjuntos. FloodNet se usa para entrenar (splits oficiales) y los otros tres sólo para evaluar, con todos sus splits. De Flood Area se excluyen 7 pares cuya máscara no coincide en tamaño con la imagen (algunas están intercambiadas). Un hash perceptual (pHash, distancia de Hamming $\leq 6$) no encontró duplicados entre FloodNet train y los datasets externos.
+
+\begin{table}[!t]
+\caption{Conjuntos de datos.}
+\label{tab:datos}
+\centering
+\footnotesize
+\begin{tabular}{@{}llrl@{}}
+\toprule
+Dataset & Rol & Imágenes & Clases \\
+\midrule
+FloodNet~\cite{floodnet} & train/val/test & 1445/450/448 & 10 \\
+AIFloodSense~\cite{aifs} & generalización & 470 & 4 (con cielo) \\
+Flood Area~\cite{kfarea} & generalización & 283 de 290 & 2 (agua) \\
+Flood Semantic~\cite{ksem} & generalización & 663 & 2 (agua) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+El desbalance de FloodNet es fuerte. Por fracción de píxeles en train, \textit{grass} ocupa 56,4\,\%, \textit{tree} 17,5\,\% y \textit{water} 10,9\,\%, mientras que \textit{road-flooded} (2,7\,\%), \textit{building-flooded} (1,6\,\%), \textit{pool} (0,20\,\%) y \textit{vehicle} (0,18\,\%) son escasas. Las clases que alimentan los indicadores de impacto son justamente minoritarias, así que reportamos IoU por clase y no sólo exactitud de píxeles.
+
+\subsection{Esquemas de clases comunes}
+Los datasets externos no comparten las clases de FloodNet, por lo que la predicción de 10 clases y la anotación se proyectan a un esquema común antes de medir (Tabla~\ref{tab:mapeo}). Las decisiones son tres. Una calle inundada cuenta como agua porque es una zona cubierta de agua. Una piscina (\textit{pool}) no cuenta como inundación. El techo de un edificio inundado no es agua, y se proyecta a edificio. El cielo de AIFloodSense se ignora: FloodNet es cenital y el modelo nunca vio cielo, así que no tiene sentido penalizarlo.
+
+\begin{table}[!t]
+\caption{Proyección de las clases de FloodNet a los esquemas de evaluación.}
+\label{tab:mapeo}
+\centering
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.9cm}ll@{}}
+\toprule
+Clases de FloodNet & Esquema agua & Esquema AIFS \\
+\midrule
+road-flooded, water & water & flood \\
+building-flooded, building-non-flooded & no-water & building \\
+background, road-non-flooded, tree, vehicle, pool, grass & no-water & background \\
+(cielo del GT de AIFloodSense) & --- & ignorado \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Modelos}
+Usamos \texttt{segmentation\_models\_pytorch} 0.5.0~\cite{smp} con encoder ResNet-50 inicializado con ImageNet en ambas redes y decoder entrenado desde cero. Así la diferencia se atribuye a la arquitectura de segmentación y no al preentrenamiento. Por eso no usamos el DeepLabV3 de torchvision, cuyo ASPP viene preentrenado en COCO y mezclaría los dos efectos. U-Net usa el encoder estándar (\textit{output stride} 32) con un decoder de conexiones de salto. DeepLabV3 usa el encoder dilatado (\textit{output stride} 8) con ASPP de tasas (12, 24, 36). La dilatación forma parte del diseño de DeepLabV3 y encarece el cómputo (Sec.~\ref{sec:costo}).
+
+\subsection{Entrenamiento}
+Ambas redes se entrenan con la misma receta: 30 épocas, AdamW~\cite{adamw} (tasa 1e-4, \textit{weight decay} 1e-4) con decaimiento coseno~\cite{sgdr}, lote de 8, precisión mixta y semilla 42. FloodNet viene en 4000$\times$3000, así que se reduce una vez a 1024$\times$768 (misma relación 4:3) para no leer imágenes enormes en cada época, y se entrena a 512$\times$384. Los aumentos son recorte aleatorio, \textit{flips} horizontal y vertical y \textit{jitter} de color. El recorte toma entre 75\,\% y 100\,\% del área: en evaluación la imagen entera se reescala 0,5$\times$, y con un rango de 50--100\,\% los objetos se veían hasta 1,41$\times$ más grandes en entrenamiento que en evaluación, mientras que con 75--100\,\% el máximo es 1,15$\times$.
+
+La pérdida es entropía cruzada con pesos proporcionales a $1/\sqrt{f_c}$, donde $f_c$ es la frecuencia de la clase $c$, normalizados a media 1 (\textit{vehicle} 2,82 y \textit{pool} 2,63, frente a 0,16 para \textit{grass}). La raíz suaviza el desbalance para que las clases mínimas no dominen la pérdida; no probamos otras ponderaciones. El checkpoint de cada modelo es el de mejor mIoU de validación. El entrenamiento completo tomó 23,2 min (U-Net) y 24,2 min (DeepLabV3) en una RTX 5080.
+
+\subsection{Evaluación}
+El IoU por clase se calcula con una matriz de confusión acumulada sobre todo el split, no promediando por lote, e ignorando los píxeles marcados como ignorados. El mIoU es la media del IoU de las clases del esquema. En los datasets externos el esquema tiene 2 o 3 clases, frente a 10 en FloodNet, por lo que \textbf{ese mIoU no es comparable 1:1 con el de FloodNet}. Todo se evalúa a 512$\times$384.
+
+La latencia es el tiempo de un \textit{forward} con lote 1, entrada de 512$\times$384, FP32, en una RTX 5080 (no una T4 ni un equipo embarcado), con 5 iteraciones de calentamiento y 20 mediciones, sin lectura de imagen ni posprocesamiento.
+
+\subsection{Indicadores de impacto}
+A partir de la máscara predicha se calculan: (i) el \% de área inundada, $100\,(n_{\mathrm{water}} + n_{\mathrm{road\text{-}flooded}})/N$, con $N$ el total de píxeles; (ii) el \% de calles intransitables, $100\,n_{\mathrm{road\text{-}flooded}}/(n_{\mathrm{road\text{-}flooded}} + n_{\mathrm{road\text{-}non\text{-}flooded}})$; (iii) el \% de edificios afectados, análogo con las clases de edificio; y (iv) el número de edificios inundados como componentes conexas de \textit{building-flooded} de al menos 50 píxeles, por lo que edificios contiguos se fusionan y el conteo es aproximado. \textbf{Sin la escala real (GSD) son proporciones de píxeles de la imagen, no superficies}: una estimación preliminar.
+
+\section{Resultados y análisis}
+\subsection{Convergencia}
+La Fig.~\ref{fig:curvas} muestra las curvas de ambas redes. DeepLabV3 converge más rápido al principio (mIoU de validación de 0,459 en la época 1 frente a 0,388). Termina con menor pérdida de entrenamiento (0,161 frente a 0,214) pero mayor pérdida de validación (0,334 frente a 0,309) y menor mIoU de validación final (0,673 frente a 0,687). Esa brecha mayor sugiere más sobreajuste con esta receta, aunque con una semilla no podemos afirmarlo. Los mejores checkpoints son la época 28 de U-Net (0,690) y la 27 de DeepLabV3 (0,676). La curva de validación es ruidosa hasta la época 20, con caídas de varios puntos entre épocas consecutivas, otra razón para no leer diferencias de un punto.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{curvas.pdf}
+\caption{Pérdida (entropía cruzada ponderada; entrenamiento punteado, validación continua) y mIoU de validación por época. Los círculos marcan el mejor checkpoint.}
+\label{fig:curvas}
+\end{figure}
+
+\subsection{Evaluación en FloodNet}
+La Tabla~\ref{tab:iou} y la Fig.~\ref{fig:iou} muestran el IoU por clase en el test de FloodNet. El mIoU empata: 0,665 (U-Net) y 0,667 (DeepLabV3). Una diferencia de 0,2 puntos con una sola semilla no es concluyente, y en validación el orden es el inverso (0,690 frente a 0,676), así que no hay una ganadora en calidad global. Además, el mIoU de test es menor que el de validación en ambas redes ($-2{,}5$ y $-0{,}9$ puntos), más en U-Net; con una semilla no distinguimos sobreajuste al conjunto de validación de diferencias entre splits.
+
+\begin{table}[!t]
+\caption{IoU por clase en FloodNet test (448 imágenes, una corrida). Píxeles: fracción en train. Peso: peso de la pérdida. $\Delta$: DeepLabV3 menos U-Net, en puntos de IoU, sobre los valores redondeados.}
+\label{tab:iou}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrccr@{}}
+\toprule
+Clase & Píxeles (\%) & Peso & U-Net & DeepLabV3 & $\Delta$ \\
+\midrule
+background & 1,72 & 0,91 & 0,393 & \textbf{0,534} & $+14{,}1$ \\
+building-flooded & 1,56 & 0,95 & \textbf{0,665} & 0,634 & $-3{,}1$ \\
+building-non-flooded & 3,25 & 0,66 & \textbf{0,766} & 0,747 & $-1{,}9$ \\
+road-flooded & 2,75 & 0,72 & 0,610 & \textbf{0,616} & $+0{,}6$ \\
+road-non-flooded & 5,51 & 0,51 & \textbf{0,804} & 0,788 & $-1{,}6$ \\
+water & 10,94 & 0,36 & 0,751 & \textbf{0,780} & $+2{,}9$ \\
+tree & 17,46 & 0,28 & 0,826 & \textbf{0,831} & $+0{,}5$ \\
+vehicle & 0,18 & 2,82 & \textbf{0,457} & 0,371 & $-8{,}6$ \\
+pool & 0,20 & 2,63 & \textbf{0,511} & 0,482 & $-2{,}9$ \\
+grass & 56,42 & 0,16 & 0,872 & \textbf{0,890} & $+1{,}8$ \\
+\midrule
+mIoU & & & 0,665 & \textbf{0,667} & $+0{,}2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{iou_por_clase.pdf}
+\caption{IoU por clase en FloodNet test (los mismos valores de la Tabla~\ref{tab:iou}).}
+\label{fig:iou}
+\end{figure}
+
+Por clase, la ventaja de U-Net está en objetos chicos y bordes finos: \textit{vehicle} ($+8{,}6$ puntos), \textit{building-flooded} ($+3{,}1$) y \textit{pool} ($+2{,}9$). DeepLabV3 gana en \textit{water} ($+2{,}9$) y sobre todo en \textit{background} ($+14{,}1$), una clase residual y heterogénea que es la de menor IoU de U-Net. Las tres clases con menor IoU medio (\textit{vehicle}, \textit{background} y \textit{pool}) son tres de las cuatro más escasas, así que el peso $1/\sqrt{f_c}$ no alcanzó a compensar la escasez; no probamos otras ponderaciones. La excepción es \textit{building-flooded} (1,56\,\% de los píxeles), que alcanza 0,665 y 0,634. En \textit{road-flooded}, la clase más importante para decidir rutas, los dos modelos rinden igual (0,610 y 0,616). El patrón es coherente con el diseño de cada arquitectura: las conexiones de salto conservan detalle en objetos pequeños, y el encoder dilatado con ASPP favorece regiones extensas. Es una explicación plausible que no probamos con ablaciones.
+
+\subsection{Costo computacional}\label{sec:costo}
+La Tabla~\ref{tab:costo} muestra que U-Net es 2,4 veces más rápida (4,47 frente a 10,83 ms) y tiene 18\,\% menos parámetros. El costo extra de DeepLabV3 es coherente con la dilatación de su encoder (\textit{output stride} 8), que mantiene mapas de características más grandes; no lo aislamos con una ablación. Con calidad equivalente en FloodNet, para procesar video esta diferencia es el resultado más sólido del estudio: el desvío entre mediciones es de 0,25 y 0,29 ms, mucho menor que la brecha, a diferencia de lo que ocurre con el mIoU. Aun así, se midió sólo en una RTX 5080; no sabemos cómo se traduciría a un equipo embarcado.
+
+\begin{table}[!t]
+\caption{Costo de las redes. Latencia con lote 1, 512$\times$384, FP32, RTX 5080 (media $\pm$ desvío).}
+\label{tab:costo}
+\centering
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Modelo & Parámetros & Latencia (ms) & FPS & Entren. (min) \\
+\midrule
+U-Net & 32,5 M & $4{,}47 \pm 0{,}25$ & 224 & 23,2 \\
+DeepLabV3 & 39,6 M & $10{,}83 \pm 0{,}29$ & 92 & 24,2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Generalización}
+La Tabla~\ref{tab:gen} reúne los resultados en los tres datasets externos. El mIoU baja a entre 0,41 y 0,51, y como el esquema es de 2 o 3 clases \textbf{no se puede comparar 1:1 con el 0,665 de FloodNet}: lo informativo es el orden entre modelos y qué clase explica la diferencia. U-Net supera a DeepLabV3 en AIFloodSense ($+4{,}0$ puntos) y en Flood Area ($+5{,}4$), y DeepLabV3 en Flood Semantic ($+0{,}9$). Ninguna red domina.
+
+\begin{table}[!t]
+\caption{Generalización: IoU por clase del esquema común y mIoU. Fondo es background (AIFloodSense) o no-water; Agua es flood (AIFloodSense) o water.}
+\label{tab:gen}
+\centering
+\footnotesize
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Dataset (imágenes) & Modelo & Fondo & Agua & Edif. & mIoU \\
+\midrule
+AIFloodSense (470) & U-Net & 0,440 & 0,484 & 0,420 & \textbf{0,448} \\
+ & DeepLabV3 & 0,366 & 0,489 & 0,368 & 0,408 \\
+Flood Area (283) & U-Net & 0,577 & 0,449 & --- & \textbf{0,513} \\
+ & DeepLabV3 & 0,469 & 0,450 & --- & 0,459 \\
+Flood Semantic (663) & U-Net & 0,507 & 0,375 & --- & 0,441 \\
+ & DeepLabV3 & 0,486 & 0,413 & --- & \textbf{0,450} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Mirar las clases cambia la lectura. En AIFloodSense y Flood Area el IoU de la clase agua es casi idéntico en ambos modelos (0,484 y 0,489; 0,449 y 0,450), y toda la diferencia a favor de U-Net viene del fondo y de los edificios. En Flood Semantic ocurre lo contrario: DeepLabV3 detecta mejor el agua (0,413 frente a 0,375). Las causas probables son el cambio de punto de vista (FloodNet es cenital y AIFloodSense incluye vistas oblicuas con cielo), los distintos criterios de anotación de qué es ``inundación'' y la deformación al reescalar a 512$\times$384 imágenes que no son 4:3. No aislamos ninguno de estos factores con experimentos, por lo que son hipótesis.
+
+\subsection{Resultados cualitativos y demostración}
+La Fig.~\ref{fig:cuali} muestra tres ejemplos sorteados con la semilla 42 entre las imágenes con al menos 2\,\% de píxeles inundados en FloodNet (50 de 448) o, en AIFloodSense, con al menos 15\,\% de inundación y 3\,\% de edificios. No son los mejores ni los peores casos, pero tampoco una muestra aleatoria sin filtro. En estos ejemplos, U-Net produce contornos más finos pero con más ruido de píxeles sueltos, y DeepLabV3 produce regiones suaves que pierden objetos pequeños. En la segunda fila, U-Net etiqueta como agua parte de una calle inundada ancha, algo que ilustra una sola imagen y no cuantificamos. En AIFloodSense ambos recuperan la zona inundada pero clasifican como fondo partes de los edificios, algo coherente con los IoU de edificio de la Tabla~\ref{tab:gen} (0,420 y 0,368).
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.93\textwidth]{cualitativos.pdf}
+\caption{Ejemplos cualitativos: FloodNet test (\texttt{7583.jpg}, \texttt{7253.jpg}) y AIFloodSense (\texttt{020.jpg}). En la fila de AIFloodSense la predicción se proyecta al esquema de 3 clases: negro es fondo, celeste inundación y rojo edificio (los colores de la leyenda corresponden a FloodNet).}
+\label{fig:cuali}
+\end{figure*}
+
+La Fig.~\ref{fig:demo} es un cuadro de la demo: inferencia cuadro a cuadro con U-Net sobre un video de dron de 24 s~\cite{pexels}, con un recorte central de 1,5$\times$ para acercar la escala de los edificios a la de FloodNet. El video no tiene anotaciones, así que la demo es ilustrativa y no aporta métricas. Se ven errores (manchas de \textit{grass} sobre la calle, techos con color de agua), y los indicadores del cuadro llevan la aclaración de que son proporciones de píxeles.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{demo_frame.jpg}
+\caption{Cuadro 300 de la demo con U-Net: máscara superpuesta e indicadores de impacto (área inundada 48,8\,\%, calles intransitables 36,8\,\%, $\sim$1 edificio inundado) con la aclaración sobre la escala.}
+\label{fig:demo}
+\end{figure}
+
+\subsection{Limitaciones}
+Cada modelo se entrenó una sola vez (semilla 42), por lo que diferencias de pocos puntos de mIoU no son concluyentes. Los datos de entrenamiento provienen de un único evento (huracán Harvey), con vista cenital. No hicimos ablaciones ni ajuste de hiperparámetros. A 512$\times$384 los objetos muy chicos pierden detalle. El conteo de edificios es aproximado. Las áreas son proporciones de píxeles sin GSD, y la latencia se midió sólo en una RTX 5080.
+
+\section{Conclusiones}
+\begin{enumerate}
+\item Con el mismo encoder, preentrenamiento y receta, U-Net y DeepLabV3 empatan en FloodNet (mIoU 0,665 y 0,667). Con una sola semilla y el orden invertido en validación (0,690 y 0,676), no hay una ganadora en calidad global.
+\item U-Net es 2,4 veces más rápida (4,5 y 10,8 ms; 224 y 92 FPS) y tiene 18\,\% menos parámetros, por lo que ofrece mejor relación costo/beneficio para procesar video. La latencia se midió sólo en una RTX 5080.
+\item Cada arquitectura rinde según su diseño: U-Net en objetos chicos (\textit{vehicle} $+8{,}6$, \textit{building-flooded} $+3{,}1$ puntos) y DeepLabV3 en regiones extensas (\textit{water} $+2{,}9$, \textit{background} $+14{,}1$). En las calles inundadas empatan. No lo verificamos con ablaciones.
+\item La generalización cae (mIoU de 0,41 a 0,51 en esquemas de 2 o 3 clases) y no hay una ganadora: U-Net en AIFloodSense y Flood Area, DeepLabV3 en Flood Semantic. En dos de los tres datasets el IoU del agua es casi igual en ambos modelos.
+\item Los indicadores de impacto sirven para priorizar, pero son proporciones de píxeles. Para estimar superficies en m\textsuperscript{2} hace falta la escala real (GSD) o georreferenciación.
+\item Proyectar a esquemas comunes y depurar los datos fue imprescindible para comparar: sin eso los datasets externos no son evaluables con un modelo de 10 clases (se descartaron 7 pares desalineados y no hubo duplicados).
+\end{enumerate}
+
+\textit{Trabajo futuro:} repetir con varias semillas y reportar intervalos; ablaciones del \textit{output stride} y de encoders más modernos; incorporar imágenes oblicuas al entrenamiento; evaluar YOLO-seg y SAM; estimar superficies con GSD; y medir la latencia en hardware embarcado, que no se midió.
+
+\begin{thebibliography}{00}
+\bibitem{echo} ``Brazil -- Severe weather, floods and landslides, update (Copernicus EMSR, IFRC, INMET) (ECHO Daily Flash of 13 May 2024),'' ReliefWeb, May 13, 2024. [Online]. Available: \url{https://reliefweb.int/report/brazil/brazil-severe-weather-floods-and-landslides-update-copernicus-emsr-ifrc-inmet-echo-daily-flash-13-may-2024}
+\bibitem{rionegro} Redacción, ``Cronología del temporal en Bahía Blanca: una tragedia que ya lleva 16 muertes,'' \textit{Diario Río Negro}, Mar. 10, 2025. [Online]. Available: \url{https://www.rionegro.com.ar/sociedad/cronologia-del-temporal-en-bahia-blanca-una-tragedia-que-ya-lleva-16-muertes-4039016/}
+\bibitem{floodnet} M. Rahnemoonfar, T. Chowdhury, A. Sarkar, D. Varshney, M. Yari, and R. R. Murphy, ``FloodNet: A high resolution aerial imagery dataset for post flood scene understanding,'' \textit{IEEE Access}, vol. 9, pp. 89644--89654, 2021, doi: 10.1109/ACCESS.2021.3090981.
+\bibitem{aifs} G. Simantiris, K. Bacharidis, A. Papanikolaou, P. Giannakakis, and C. Panagiotakis, ``AIFloodSense: A global aerial imagery dataset for semantic segmentation and understanding of flooded environments,'' \textit{Remote Sens.}, vol. 18, no. 6, p. 938, 2026, doi: 10.3390/rs18060938.
+\bibitem{fcn} J. Long, E. Shelhamer, and T. Darrell, ``Fully convolutional networks for semantic segmentation,'' in \textit{Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2015, pp. 3431--3440, doi: 10.1109/CVPR.2015.7298965.
+\bibitem{unet} O. Ronneberger, P. Fischer, and T. Brox, ``U-Net: Convolutional networks for biomedical image segmentation,'' in \textit{Proc. Med. Image Comput. Comput.-Assist. Interv. (MICCAI)}, ser. LNCS, vol. 9351, 2015, pp. 234--241, doi: 10.1007/978-3-319-24574-4\_28.
+\bibitem{deeplab} L.-C. Chen, G. Papandreou, F. Schroff, and H. Adam, ``Rethinking atrous convolution for semantic image segmentation,'' 2017, arXiv:1706.05587.
+\bibitem{resnet} K. He, X. Zhang, S. Ren, and J. Sun, ``Deep residual learning for image recognition,'' in \textit{Proc. CVPR}, 2016, pp. 770--778, doi: 10.1109/CVPR.2016.90.
+\bibitem{imagenet} J. Deng, W. Dong, R. Socher, L.-J. Li, K. Li, and L. Fei-Fei, ``ImageNet: A large-scale hierarchical image database,'' in \textit{Proc. CVPR}, 2009, pp. 248--255, doi: 10.1109/CVPR.2009.5206848.
+\bibitem{sam} A. Kirillov \textit{et al.}, ``Segment anything,'' in \textit{Proc. IEEE/CVF Int. Conf. Comput. Vis. (ICCV)}, 2023, pp. 3992--4003, doi: 10.1109/ICCV51070.2023.00371.
+\bibitem{kfarea} Kaggle user faizalkarim, ``Flood area segmentation,'' Kaggle dataset. [Online]. Available: \url{https://www.kaggle.com/datasets/faizalkarim/flood-area-segmentation}
+\bibitem{ksem} Kaggle user lihuayang111265, ``Flood semantic segmentation dataset,'' Kaggle dataset. [Online]. Available: \url{https://www.kaggle.com/datasets/lihuayang111265/flood-semantic-segmentation-dataset}
+\bibitem{smp} P. Iakubovskii, ``Segmentation Models Pytorch,'' GitHub repository, 2019. [Online]. Available: \url{https://github.com/qubvel-org/segmentation_models.pytorch}
+\bibitem{adamw} I. Loshchilov and F. Hutter, ``Decoupled weight decay regularization,'' in \textit{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2019, arXiv:1711.05101.
+\bibitem{sgdr} I. Loshchilov and F. Hutter, ``SGDR: Stochastic gradient descent with warm restarts,'' in \textit{Proc. ICLR}, 2017, arXiv:1608.03983.
+\bibitem{pexels} Pexels, ``Aerial view of flooded village with houses,'' video 32927349, Pexels License. [Online]. Available: \url{https://www.pexels.com/download/video/32927349/}
+\end{thebibliography}
+
+\end{document}
