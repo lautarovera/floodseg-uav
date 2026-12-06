@@ -24,8 +24,12 @@ edificios afectados). Motivado por eventos como las inundaciones de Rio Grande d
 |---|---|---|---|---|
 | [FloodNet Supervised v1.0](https://github.com/BinaLab/FloodNet-Supervised_v1.0) | train / val / test | 2343 (4000×3000) | 10 | CDLA-Permissive 1.0 |
 | [AIFloodSense](https://www.kaggle.com/datasets/cpanag/aifloodsense) | generalización | 470 (1024×768) | bg / flood / sky / building | CC BY-NC 4.0 |
-| [Flood Area Segmentation](https://www.kaggle.com/datasets/faizalkarim/flood-area-segmentation) | generalización | 290 | agua (binario) | CC0 |
+| [Flood Area Segmentation](https://www.kaggle.com/datasets/faizalkarim/flood-area-segmentation) | generalización | 290 (283 usadas) | agua (binario) | CC0 |
 | [Flood Semantic Segmentation](https://www.kaggle.com/datasets/lihuayang111265/flood-semantic-segmentation-dataset) | generalización | 663 (512×512) | agua (binario) | CC BY-NC-SA 4.0 |
+
+Estos tres datasets no se usan para entrenar, así que se evalúan con **todos sus splits**. De Flood Area se excluyen
+7 pares cuya máscara no coincide en tamaño con la imagen (algunas están intercambiadas, p. ej. `14.jpg`/`15.jpg`); no se
+detectaron duplicados (pHash) entre FloodNet y estos datasets. Todo se evalúa a 512×384 (las imágenes se reescalan).
 
 ### Compatibilidad de clases
 
@@ -38,6 +42,32 @@ proyectan a un esquema común (`src/flood/classes.py`):
 | building-flooded, building-non-flooded | no-water | building |
 | background, road-non-flooded, tree, vehicle, pool, grass | no-water | background |
 | — (sky, sólo AIFloodSense) | ignorado | ignorado |
+
+## Resultados
+
+Entrenamiento de ambos modelos con la misma receta (30 epochs, AdamW lr 1e-4, batch 8, 512×384, CE con pesos) en una
+RTX 5080. **Una sola corrida (semilla 42)**: diferencias de pocos puntos de mIoU no son concluyentes.
+
+**In-domain (FloodNet test, 448 imágenes):**
+
+| Modelo | mIoU | road-flooded | building-flooded | water | Params | Latencia* |
+|---|---|---|---|---|---|---|
+| U-Net (ResNet-50) | 0,665 | 0,610 | 0,665 | 0,751 | 32,5 M | 4,5 ms (224 FPS) |
+| DeepLabV3 (ResNet-50) | 0,667 | 0,616 | 0,634 | 0,780 | 39,6 M | 10,8 ms (92 FPS) |
+
+\* batch 1, 512×384, RTX 5080 (no es una T4).
+
+**Generalización (mIoU, esquemas comunes de la sección anterior):**
+
+| Dataset | Imágenes | U-Net | DeepLabV3 |
+|---|---|---|---|
+| AIFloodSense | 470 | 0,448 | 0,408 |
+| Flood Area Segmentation | 283 | 0,513 | 0,459 |
+| Flood Semantic Segmentation | 663 | 0,441 | 0,450 |
+
+Ambos modelos empatan en FloodNet (U-Net es ~2,4× más rápida). El mIoU de generalización no es comparable 1:1 con el
+in-domain (esquemas de 2–3 clases en vez de 10); lo relevante es el orden entre modelos y que ninguno domina en todos los datasets.
+Detalle por clase, curvas y demo en `notebooks/tp_inundaciones.ipynb`; historiales en `outputs/`.
 
 ## Instalación
 
