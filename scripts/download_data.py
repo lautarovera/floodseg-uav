@@ -1,6 +1,6 @@
-"""Descarga y extrae los datasets del TP en TP_Final/data/raw/.
+"""Descarga y extrae los datasets del TP en data/raw/.
 
-Uso (desde TP_Final/):
+Uso (desde la raíz del repo):
     python scripts/download_data.py                 # todos
     python scripts/download_data.py --only floodnet  # uno solo
     python scripts/download_data.py --keep-zip       # no borra los .zip

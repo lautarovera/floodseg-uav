@@ -10,7 +10,7 @@ Entrega: 7 dic 2026 (paper IEEE 4–6 págs 30%, repo 20%, presentación + video
 
 ## Convenciones
 - Código reutilizable en `src/flood/`; el notebook `notebooks/tp_inundaciones.ipynb` orquesta todo.
-- Seguir el estilo de los notebooks de clase (`../Clase_5/Notebooks/segmentacion_semantica/`): PyTorch/torchvision, textos en español.
-- venv: `.venv` (Python 3.12, igual que Colab). Deps fijadas en `requirements.txt`.
+- Seguir el estilo de los notebooks de clase (notebooks de clase de VpC2, Clase 5 — segmentación semántica): PyTorch/torchvision, textos en español.
+- venv: `.venv` (Python 3.12, igual que Colab). Deps fijadas en `pyproject.toml` + `uv.lock` (`uv sync`); `requirements.txt` espejado para Colab/pip.
 - Datos en `data/raw/<dataset>/` (no versionados); bajar con `scripts/download_data.py`.
 - Entrenamiento completo pensado para Colab (T4); local (Apple M5, MPS) para EDA y smoke tests.

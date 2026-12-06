@@ -3,6 +3,8 @@
 **TP Final — Visión por Computadora II (CEIA, FIUBA, cohorte 26)**
 Matías Coulougian · Lautaro Vera · Denis Zhbankov
 
+> Iniciado dentro del repo del curso (`vision_computadora_II/TP_Final`) y migrado acá con su historial de commits.
+
 Prototipo de segmentación semántica sobre imágenes aéreas de drone para distinguir calles y edificios
 **inundados vs. no inundados** y estimar indicadores de impacto (% de área inundada, calles intransitables,
 edificios afectados). Motivado por eventos como las inundaciones de Rio Grande do Sul (2024) y Bahía Blanca (2025).
@@ -71,26 +73,31 @@ Detalle por clase, curvas y demo en `notebooks/tp_inundaciones.ipynb`; historial
 
 ## Instalación
 
-Requiere Python 3.12.
+Requiere Python 3.12. Con [uv](https://docs.astral.sh/uv/) (recomendado; usa `pyproject.toml` + `uv.lock`):
 
 ```bash
-cd TP_Final
-uv venv --python 3.12 .venv          # o: python3.12 -m venv .venv
-uv pip install -r requirements.txt   # o: .venv/bin/pip install -r requirements.txt
+git clone https://github.com/lautarovera/floodseg-uav.git
+cd floodseg-uav
+uv sync                              # crea .venv con las versiones exactas del lock
 ```
+
+Alternativa con pip: `python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt`.
 
 Descargar los datasets (~12.6 GB en total; se puede reanudar si se corta):
 
 ```bash
-.venv/bin/python scripts/download_data.py
+uv run python scripts/download_data.py
 ```
+
+**Checkpoints entrenados** (para evaluar o correr la demo sin reentrenar): bajar `unet_best.pth` y
+`deeplabv3_best.pth` del [Release v1.0-checkpoints](https://github.com/lautarovera/floodseg-uav/releases/tag/v1.0-checkpoints) y ponerlos en `models/`.
 
 ## Uso
 
 Abrir `notebooks/tp_inundaciones.ipynb` con el kernel del venv:
 
 ```bash
-.venv/bin/jupyter lab notebooks/tp_inundaciones.ipynb
+uv run jupyter lab notebooks/tp_inundaciones.ipynb
 ```
 
 El notebook también corre en **Google Colab** (GPU T4): clona el repo, instala las dependencias faltantes y baja los
@@ -101,7 +108,7 @@ Para entrenar de verdad poner `RUN_TRAINING = True`; con `False` sólo corre un 
 ## Estructura
 
 ```
-TP_Final/
+floodseg-uav/
 ├── notebooks/tp_inundaciones.ipynb   # pipeline completo: EDA → entrenamiento → evaluación → demo
 ├── src/flood/
 │   ├── classes.py   # clases FloodNet, paleta, mapeos a esquemas de test
@@ -110,6 +117,10 @@ TP_Final/
 │   ├── metrics.py   # matriz de confusión → IoU / mIoU / F1
 │   └── impact.py    # % área inundada, calles intransitables, edificios afectados
 ├── scripts/download_data.py
+├── docs/
+│   ├── conference-latex-template.zip   # template IEEE original
+│   └── paper/                          # template extraído, base del paper (entregable 5.A)
+├── pyproject.toml / uv.lock            # dependencias (uv); requirements.txt para pip / Colab
 ├── data/            # raw/ y processed/ (no versionados)
 ├── models/          # checkpoints (no versionados)
 └── outputs/         # historiales, figuras, videos

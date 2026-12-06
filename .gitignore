@@ -9,3 +9,12 @@ data/processed/
 data/video/
 models/*.pth
 outputs/*.mp4
+
+# metadato de Windows (Zone.Identifier) que acompaña a descargas copiadas desde WSL
+*:Zone.Identifier
+
+# artefactos de compilación LaTeX del paper
+docs/paper/*.aux
+docs/paper/*.log
+docs/paper/*.out
+docs/paper/*.synctex.gz
