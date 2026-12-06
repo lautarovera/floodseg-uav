@@ -34,18 +34,25 @@ def floodnet_pairs(root: Path, split: str) -> list[tuple[Path, Path]]:
 
 
 # ---------------------------------------------------------------- Test de generalización
-def aifloodsense_pairs(root: Path, split: str = "test") -> list[tuple[Path, Path]]:
-    d = next(p for p in root.rglob(split) if (p / "images").exists())
-    return _pairs_by_stem(d / "images", d / "masks")
+def _pairs_all_splits(root: Path, splits, mask_dir: str) -> list[tuple[Path, Path]]:
+    """Pares de varios splits. Estos datasets no se usan para entrenar, así que todos sirven de test."""
+    pairs = []
+    for split in splits:
+        d = next(p for p in root.rglob(split) if (p / "images").exists())
+        pairs += _pairs_by_stem(d / "images", d / mask_dir)
+    return pairs
+
+
+def aifloodsense_pairs(root: Path, splits=("train", "test")) -> list[tuple[Path, Path]]:
+    return _pairs_all_splits(root, splits, "masks")
 
 
 def flood_area_pairs(root: Path) -> list[tuple[Path, Path]]:
     return _pairs_by_stem(root / "Image", root / "Mask")
 
 
-def flood_semantic_pairs(root: Path, split: str = "val") -> list[tuple[Path, Path]]:
-    d = next(p for p in root.rglob(split) if (p / "images").exists())
-    return _pairs_by_stem(d / "images", d / "labels")
+def flood_semantic_pairs(root: Path, splits=("train", "val")) -> list[tuple[Path, Path]]:
+    return _pairs_all_splits(root, splits, "labels")
 
 
 DECODERS: dict[str, Callable[[np.ndarray], np.ndarray]] = {
