@@ -1,0 +1,12 @@
+clase,unet,deeplabv3
+background,0.393,0.534
+building-flooded,0.665,0.634
+building-non-flooded,0.766,0.747
+road-flooded,0.61,0.616
+road-non-flooded,0.804,0.788
+water,0.751,0.78
+tree,0.826,0.831
+vehicle,0.457,0.371
+pool,0.511,0.482
+grass,0.872,0.89
+mIoU,0.665,0.667
