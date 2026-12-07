@@ -6,7 +6,9 @@ No entrena ni reevalúa nada. Fuentes de cada figura:
   - curvas.pdf          outputs/history_{unet,deeplabv3}.csv
   - iou_por_clase.pdf   outputs/results_floodnet_test.csv (IoU de FloodNet test, celda 25 del notebook)
   - cualitativos.pdf    inferencia sobre unas pocas imágenes con models/{unet,deeplabv3}_best.pth
-  - demo_frame.jpg      un frame de outputs/demo_unet_pexels_32927349_zoom1.5.mp4
+  - demo_frame.jpg      un frame de la demo con U-Net sobre el video de Pexels: outputs/demo_unet_pexels_*.mp4
+                        (versión vieja, sólo U-Net) o el panel izquierdo de outputs/demo_unet_vs_deeplabv3_pexels_*.mp4
+                        (pantalla dividida actual). Si no hay ninguno, se deja el demo_frame.jpg existente.
 """
 
 from __future__ import annotations
@@ -40,7 +42,11 @@ MODELS_DIR = ROOT / "models"
 FIGS_DIR = ROOT / "docs" / "paper" / "figs"
 FN_TEST_DIR = ROOT / "data" / "processed" / "floodnet_1024" / "test"
 AIFS_DIR = ROOT / "data" / "raw" / "aifloodsense"
-DEMO_VIDEO = OUTPUTS / "demo_unet_pexels_32927349_zoom1.5.mp4"
+# (video, cantidad de paneles lado a lado); se usa el primero que exista. El panel 0 es siempre U-Net.
+DEMO_VIDEOS = (
+    (OUTPUTS / "demo_unet_pexels_32927349_zoom1.5.mp4", 1),
+    (OUTPUTS / "demo_unet_vs_deeplabv3_pexels_32927349_zoom1.5.mp4", 2),
+)
 
 SEED = 42
 EVAL_HW = (384, 512)            # igual que eval_tf del notebook
@@ -190,12 +196,23 @@ def fig_cualitativos() -> None:
 
 # ------------------------------------------------------------------ frame de la demo
 def fig_demo_frame() -> None:
-    cap = cv2.VideoCapture(str(DEMO_VIDEO))
+    found = [(path, n) for path, n in DEMO_VIDEOS if path.exists()]
+    if not found:
+        print(f"  sin video de demo en {OUTPUTS} (correr la sección 10 del notebook); se deja demo_frame.jpg como está")
+        return
+    video, n_panels = found[0]
+    cap = cv2.VideoCapture(str(video))
     cap.set(cv2.CAP_PROP_POS_FRAMES, DEMO_FRAME)
     ok, frame = cap.read()
     cap.release()
     if not ok:
-        raise RuntimeError(f"No se pudo leer el frame {DEMO_FRAME} de {DEMO_VIDEO}")
+        raise RuntimeError(f"No se pudo leer el frame {DEMO_FRAME} de {video}")
+    frame = frame[:, : frame.shape[1] // n_panels]   # panel de U-Net
+    print(f"  {video.name} (panel U-Net)")
+    if n_panels > 1:
+        # La figura del paper salió del video viejo (corrida en CUDA). Otra corrida/hardware puede dar indicadores
+        # algo distintos en el mismo cuadro → revisar el caption de fig:demo en docs/paper/paper.tex.
+        print("  OJO: revisar que los indicadores del caption de fig:demo (paper.tex) coincidan con este cuadro")
     h, w = frame.shape[:2]
     frame = cv2.resize(frame, (DEMO_WIDTH_PX, round(h * DEMO_WIDTH_PX / w)), interpolation=cv2.INTER_AREA)
     cv2.imwrite(str(FIGS_DIR / "demo_frame.jpg"), frame, [cv2.IMWRITE_JPEG_QUALITY, 90])
