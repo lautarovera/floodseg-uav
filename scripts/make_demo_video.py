@@ -187,22 +187,18 @@ def segments():
 
     res = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(res)
-    text_center(d, 110, "Misma precisión · U-Net 2,4× más rápida", font(60, True), WHITE)
-    rows = [("", "mIoU FloodNet test", "Latencia*", "Parámetros"),
-            ("U-Net", "0,665", "4,5 ms · 224 FPS", "32,5 M"),
-            ("DeepLabV3", "0,667", "10,8 ms · 92 FPS", "39,6 M")]
-    xs = [260, 620, 1060, 1460]
+    text_center(d, 150, "Misma precisión, U-Net 2,4× más rápida", font(64, True), WHITE)
+    rows = [("", "mIoU", "Tiempo por cuadro"),
+            ("U-Net", "0,665", "4,5 ms"),
+            ("DeepLabV3", "0,667", "10,8 ms")]
+    xs = [420, 900, 1260]
     for r, row in enumerate(rows):
-        y = 300 + r * 95
+        y = 360 + r * 110
         for x, cell in zip(xs, row):
-            f = font(44 if r else 34, bold=(r == 0 or x == xs[0]))
+            f = font(54 if r else 38, bold=(r == 0 or x == xs[0]))
             d.text((x, y), cell, font=f, fill=GRAY if r == 0 else WHITE)
-    d.line([(240, 375), (1700, 375)], fill=(80, 88, 100), width=2)
-    text_center(d, 620, "Generalización (mIoU, esquemas comunes)  U-Net / DeepLabV3", font(34, True), ACCENT)
-    text_center(d, 680, "AIFloodSense 0,448 / 0,408   ·   Flood Area 0,513 / 0,459   ·   Flood Semantic 0,441 / 0,450",
-                font(32), WHITE)
-    text_center(d, 860, "* batch 1, 512×384, RTX 5080 · una sola corrida (semilla 42): diferencias chicas de mIoU no son concluyentes",
-                font(26), GRAY)
+    d.line([(400, 440), (1600, 440)], fill=(80, 88, 100), width=2)
+    text_center(d, 800, "En otros países y cámaras el rendimiento baja en los dos", font(40), ACCENT)
     yield "resultados", 15, still(np.asarray(res), 15)
 
     yield "cierre", 6, still(card([
