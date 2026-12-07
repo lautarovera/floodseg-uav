@@ -5,6 +5,7 @@ Uso:  uv run python scripts/make_demo_video.py
 Entradas (las genera la sección 10 del notebook; no se versionan):
   - outputs/flyover_floodnet_unet_vs_deeplabv3.mp4                 vuelo simulado: U-Net | DeepLabV3 | GT
   - outputs/demo_unet_vs_deeplabv3_pexels_32934528_pan3.5.mp4      crecida real con paneo: U-Net | DeepLabV3 (10.3)
+  - outputs/demo_unet_vs_deeplabv3_pexels_32927349_zoom1.5.mp4     aldea con agua alrededor: U-Net | DeepLabV3 (10.2)
   - data/video/pexels_32934528.mp4                                 video original de Pexels (sin procesar)
 Salida: outputs/video_defensa.mp4 (H.264 si hay ffmpeg; si no, mp4v con OpenCV).
 
@@ -30,6 +31,7 @@ from flood import classes as C  # noqa: E402
 OUTPUTS = ROOT / "outputs"
 FLYOVER = OUTPUTS / "flyover_floodnet_unet_vs_deeplabv3.mp4"
 PEXELS_DEMO = OUTPUTS / "demo_unet_vs_deeplabv3_pexels_32934528_pan3.5.mp4"
+PEXELS_ALDEA = OUTPUTS / "demo_unet_vs_deeplabv3_pexels_32927349_zoom1.5.mp4"
 PEXELS_RAW = ROOT / "data" / "video" / "pexels_32934528.mp4"
 OUT = OUTPUTS / "video_defensa.mp4"
 
@@ -168,9 +170,9 @@ def segments():
     def flyover():
         head = header("U-Net  |  DeepLabV3  |  Ground truth",
                       "FloodNet test (huracán Harvey) · recorrido simulado sobre fotos fijas · velocidad 0,5×")
-        for f in clip_frames(FLYOVER, 24, speed=0.5):
+        for f in clip_frames(FLYOVER, 20, speed=0.5):
             yield compose(f, head, legend)
-    yield "vuelo_floodnet", 24, flyover()
+    yield "vuelo_floodnet", 20, flyover()
 
     yield "placa_2", 3.5, still(card([
         ("2 · Inundación real, fuera de dominio", 56, True, WHITE),
@@ -181,9 +183,16 @@ def segments():
     def pexels():
         head = header("U-Net  |  DeepLabV3",
                       "Video de Pexels · zoom 3,5× con paneo: casas aisladas, camino y caserío")
-        for f in clip_frames(PEXELS_DEMO, 30, speed=0.8):
+        for f in clip_frames(PEXELS_DEMO, 24, speed=0.8):
             yield compose(f, head, legend)
-    yield "drone_real", 30, pexels()
+    yield "drone_real", 24, pexels()
+
+    def aldea():
+        head = header("U-Net  |  DeepLabV3",
+                      "Otro video de Pexels · zoom 1,5×: camino y casas con agua alrededor")
+        for f in clip_frames(PEXELS_ALDEA, 16, start=4):
+            yield compose(f, head, legend)
+    yield "drone_aldea", 16, aldea()
 
     res = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(res)
@@ -199,7 +208,7 @@ def segments():
             d.text((x, y), cell, font=f, fill=GRAY if r == 0 else WHITE)
     d.line([(400, 440), (1600, 440)], fill=(80, 88, 100), width=2)
     text_center(d, 800, "En otros países y cámaras el rendimiento baja en los dos", font(40), ACCENT)
-    yield "resultados", 15, still(np.asarray(res), 15)
+    yield "resultados", 12, still(np.asarray(res), 12)
 
     yield "cierre", 6, still(card([
         ("Un primer mapa de daño en el momento del vuelo", 56, True, WHITE),
