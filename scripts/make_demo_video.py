@@ -4,8 +4,8 @@ Uso:  uv run python scripts/make_demo_video.py
 
 Entradas (las genera la sección 10 del notebook; no se versionan):
   - outputs/flyover_floodnet_unet_vs_deeplabv3.mp4                 vuelo simulado: U-Net | DeepLabV3 | GT
-  - outputs/demo_unet_vs_deeplabv3_pexels_32927349_zoom1.5.mp4     video real: U-Net | DeepLabV3
-  - data/video/pexels_32927349.mp4                                 video original de Pexels (sin procesar)
+  - outputs/demo_unet_vs_deeplabv3_pexels_32934528_pan3.5.mp4      crecida real con paneo: U-Net | DeepLabV3 (10.3)
+  - data/video/pexels_32934528.mp4                                 video original de Pexels (sin procesar)
 Salida: outputs/video_defensa.mp4 (H.264 si hay ffmpeg; si no, mp4v con OpenCV).
 
 Las cifras de las placas salen de README.md → Resultados (no se inventa ninguna).
@@ -29,8 +29,8 @@ from flood import classes as C  # noqa: E402
 
 OUTPUTS = ROOT / "outputs"
 FLYOVER = OUTPUTS / "flyover_floodnet_unet_vs_deeplabv3.mp4"
-PEXELS_DEMO = OUTPUTS / "demo_unet_vs_deeplabv3_pexels_32927349_zoom1.5.mp4"
-PEXELS_RAW = ROOT / "data" / "video" / "pexels_32927349.mp4"
+PEXELS_DEMO = OUTPUTS / "demo_unet_vs_deeplabv3_pexels_32934528_pan3.5.mp4"
+PEXELS_RAW = ROOT / "data" / "video" / "pexels_32934528.mp4"
 OUT = OUTPUTS / "video_defensa.mp4"
 
 W, H, FPS = 1920, 1080, 24
@@ -152,12 +152,12 @@ def segments():
     yield "titulo", 5, still(title, 5)
 
     def raw():
-        lab = header("Video real de drone sobre una zona inundada", "Pexels · sin procesar")
-        for f in clip_frames(PEXELS_RAW, 9, start=2):
+        lab = header("Video real de drone sobre una zona inundada", "Pexels · crecida sobre campos y un caserío · sin procesar")
+        for f in clip_frames(PEXELS_RAW, 8):
             f = cv2.resize(f, (W, H), interpolation=cv2.INTER_AREA)
             f[: lab.shape[0]] = (f[: lab.shape[0]] * 0.25 + lab * 0.75).astype(np.uint8)
             yield f
-    yield "drone_crudo", 9, raw()
+    yield "drone_crudo", 8, raw()
 
     yield "placa_1", 3.5, still(card([
         ("1 · Vuelo simulado sobre FloodNet test", 56, True, WHITE),
@@ -173,17 +173,17 @@ def segments():
     yield "vuelo_floodnet", 24, flyover()
 
     yield "placa_2", 3.5, still(card([
-        ("2 · Video real de drone, fuera de dominio", 56, True, WHITE),
+        ("2 · Inundación real, fuera de dominio", 56, True, WHITE),
         ("Otro país y otra cámara · sin anotación: prueba cualitativa", 34, False, GRAY),
         ("Inferencia cuadro a cuadro con los dos modelos", 34, False, ACCENT),
     ]), 3.5)
 
     def pexels():
         head = header("U-Net  |  DeepLabV3",
-                      "Video de Pexels · recorte central 1,5× · velocidad 0,75×")
-        for f in clip_frames(PEXELS_DEMO, 32, speed=0.75):
+                      "Video de Pexels · zoom 3,5× con paneo: casas aisladas, camino y caserío")
+        for f in clip_frames(PEXELS_DEMO, 30, speed=0.8):
             yield compose(f, head, legend)
-    yield "drone_real", 32, pexels()
+    yield "drone_real", 30, pexels()
 
     res = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(res)
